@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Plus, Trash2, Pencil, ChevronDown, ChevronUp } from 'lucide-react'
+import { Plus, Trash2, Pencil, ChevronDown, ChevronUp, X } from 'lucide-react'
 import {
   useCreateTransaction,
   useDeleteTransaction,
@@ -11,7 +11,7 @@ import { useAccounts } from '@/hooks/useAccounts'
 import { useCategories } from '@/hooks/useCategories'
 import { useVendors } from '@/hooks/useVendors'
 import { useCompany } from '@/context/CompanyContext'
-import { Badge, Button, EmptyState, Input, Label, Modal, Select } from '@/components/ui'
+import { Badge, Button, Card, EmptyState, Input, Label, Modal, Select } from '@/components/ui'
 import { formatCurrency, formatDate } from '@/lib/format'
 import type { CategoryKind, Transaction } from '@/types/database'
 
@@ -32,12 +32,51 @@ export default function Transactions() {
   const currency = activeCompany?.currency ?? 'USD'
 
   const [kindFilter, setKindFilter] = useState<CategoryKind | ''>('')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const [accountFilter, setAccountFilter] = useState('')
+  const [vendorFilter, setVendorFilter] = useState('')
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+
+  useEffect(() => {
+    const handle = setTimeout(() => setSearch(searchInput.trim()), 300)
+    return () => clearTimeout(handle)
+  }, [searchInput])
+
   const { data: transactions = [], isLoading } = useTransactions({
     kind: kindFilter || undefined,
+    from: fromDate || undefined,
+    to: toDate || undefined,
+    categoryId: categoryFilter || undefined,
+    accountId: accountFilter || undefined,
+    vendorId: vendorFilter || undefined,
+    q: search || undefined,
   })
   const { data: accounts = [] } = useAccounts()
   const { data: categories = [] } = useCategories()
   const { data: vendors = [] } = useVendors()
+
+  const hasActiveFilters = !!(
+    kindFilter ||
+    fromDate ||
+    toDate ||
+    categoryFilter ||
+    accountFilter ||
+    vendorFilter ||
+    searchInput
+  )
+
+  function clearFilters() {
+    setKindFilter('')
+    setFromDate('')
+    setToDate('')
+    setCategoryFilter('')
+    setAccountFilter('')
+    setVendorFilter('')
+    setSearchInput('')
+  }
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
@@ -51,6 +90,7 @@ export default function Transactions() {
   const categoryMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
   const accountMap = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const filteredCategories = categories.filter((c) => c.kind === form.kind)
+  const filterCategoryOptions = kindFilter ? categories.filter((c) => c.kind === kindFilter) : categories
 
   const taxAmount = form.amount * (form.tax_rate / 100)
   const whtAmount = form.amount * (form.wht_rate / 100)
@@ -109,29 +149,108 @@ export default function Transactions() {
         </Button>
       </div>
 
-      <div className="flex gap-2">
-        {(['', 'income', 'expense'] as const).map((k) => (
-          <button
-            key={k || 'all'}
-            onClick={() => setKindFilter(k)}
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
-              kindFilter === k
-                ? 'bg-brand-600 text-white'
-                : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
-            }`}
-          >
-            {k === '' ? 'All' : k === 'income' ? 'Income' : 'Expense'}
-          </button>
-        ))}
-      </div>
+      <Card>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex gap-2">
+              {(['', 'income', 'expense'] as const).map((k) => (
+                <button
+                  key={k || 'all'}
+                  onClick={() => setKindFilter(k)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium ${
+                    kindFilter === k
+                      ? 'bg-brand-600 text-white'
+                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {k === '' ? 'All' : k === 'income' ? 'Income' : 'Expense'}
+                </button>
+              ))}
+            </div>
+            {hasActiveFilters && (
+              <button
+                onClick={clearFilters}
+                className="flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+              >
+                <X size={12} /> Clear filters
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div>
+              <Label htmlFor="filter_from">From</Label>
+              <Input id="filter_from" type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="filter_to">To</Label>
+              <Input id="filter_to" type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="filter_category">Category</Label>
+              <Select id="filter_category" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                <option value="">All categories</option>
+                {filterCategoryOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="filter_account">Account</Label>
+              <Select id="filter_account" value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}>
+                <option value="">All accounts</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="filter_vendor">Vendor</Label>
+              <Select id="filter_vendor" value={vendorFilter} onChange={(e) => setVendorFilter(e.target.value)}>
+                <option value="">All vendors</option>
+                {vendors.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="filter_search">Search</Label>
+              <Input
+                id="filter_search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Description…"
+              />
+            </div>
+          </div>
+        </div>
+      </Card>
 
       {isLoading ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : transactions.length === 0 ? (
         <EmptyState
-          title="No transactions yet"
-          description="Add your first income or expense to start tracking your finances."
-          action={<Button onClick={openCreate}>Add transaction</Button>}
+          title={hasActiveFilters ? 'No matching transactions' : 'No transactions yet'}
+          description={
+            hasActiveFilters
+              ? 'Try adjusting or clearing your filters.'
+              : 'Add your first income or expense to start tracking your finances.'
+          }
+          action={
+            hasActiveFilters ? (
+              <Button variant="secondary" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            ) : (
+              <Button onClick={openCreate}>Add transaction</Button>
+            )
+          }
         />
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">

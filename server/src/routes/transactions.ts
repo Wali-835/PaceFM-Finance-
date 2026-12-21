@@ -52,7 +52,7 @@ function serializeTransaction(t: {
 transactionsRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const { from, to, kind, categoryId } = req.query as Record<string, string | undefined>
+    const { from, to, kind, categoryId, accountId, vendorId, q } = req.query as Record<string, string | undefined>
     const transactions = await prisma.transaction.findMany({
       where: {
         companyId: req.params.companyId,
@@ -60,6 +60,9 @@ transactionsRouter.get(
         ...(to ? { occurredOn: { lte: new Date(to) } } : {}),
         ...(kind === 'income' || kind === 'expense' ? { kind } : {}),
         ...(categoryId ? { categoryId } : {}),
+        ...(accountId ? { accountId } : {}),
+        ...(vendorId ? { vendorId } : {}),
+        ...(q ? { description: { contains: q, mode: 'insensitive' } } : {}),
       },
       include: { vendor: true },
       orderBy: [{ occurredOn: 'desc' }, { createdAt: 'desc' }],

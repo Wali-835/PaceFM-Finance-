@@ -8,6 +8,9 @@ export interface TransactionFilters {
   to?: string
   kind?: CategoryKind
   categoryId?: string
+  accountId?: string
+  vendorId?: string
+  q?: string
 }
 
 export function useTransactions(filters: TransactionFilters = {}) {
@@ -23,6 +26,9 @@ export function useTransactions(filters: TransactionFilters = {}) {
       if (filters.to) params.set('to', filters.to)
       if (filters.kind) params.set('kind', filters.kind)
       if (filters.categoryId) params.set('categoryId', filters.categoryId)
+      if (filters.accountId) params.set('accountId', filters.accountId)
+      if (filters.vendorId) params.set('vendorId', filters.vendorId)
+      if (filters.q) params.set('q', filters.q)
       const query = params.toString() ? `?${params.toString()}` : ''
       return api.get<Transaction[]>(`/api/companies/${companyId}/transactions${query}`)
     },
