@@ -9,7 +9,7 @@ import { useCompany } from '@/context/CompanyContext'
 import { Button, Card, EmptyState, Input, Label } from '@/components/ui'
 import { formatCurrency } from '@/lib/format'
 
-const API_URL = import.meta.env.VITE_API_URL
+const API_URL = import.meta.env.VITE_API_URL ?? ''
 
 function startOfMonth() {
   const d = new Date()

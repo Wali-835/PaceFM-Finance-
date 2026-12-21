@@ -11,7 +11,7 @@ import { useCompany } from '@/context/CompanyContext'
 import { Button, EmptyState, Input, Label, Modal } from '@/components/ui'
 import type { Vendor } from '@/types/database'
 
-const API_URL = import.meta.env.VITE_API_URL
+const API_URL = import.meta.env.VITE_API_URL ?? ''
 
 const emptyForm: VendorInput = { name: '', email: '', phone: '', address: '' }
 

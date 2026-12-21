@@ -14,17 +14,16 @@ const credentialsSchema = z.object({
 
 const isProduction = process.env.NODE_ENV === 'production'
 
-// In production the API and the frontend are on different domains
-// (e.g. onrender.com vs pages.dev), so the cookie must be SameSite=None to
-// be sent on cross-site fetch requests. That requires Secure, which is fine
-// since both Render and Cloudflare Pages serve over HTTPS. Locally, both
-// run on localhost (different ports only), so Lax is enough and avoids
-// needing HTTPS in dev.
-const sameSite: 'none' | 'lax' = isProduction ? 'none' : 'lax'
-
+// The frontend proxies /api/* to this API via a same-origin Vercel rewrite
+// (see vercel.json on the frontend project), so from the browser's
+// perspective every request is same-site - Lax is sufficient everywhere and
+// avoids the cross-site "SameSite=None" cookie being silently blocked by
+// browsers that reject third-party cookies by default (e.g. Safari ITP).
+// `secure` still needs to be false for local dev, which runs over plain
+// HTTP.
 const cookieOptions = {
   httpOnly: true,
-  sameSite,
+  sameSite: 'lax' as const,
   secure: isProduction,
   maxAge: AUTH_COOKIE_MAX_AGE_MS,
   path: '/',

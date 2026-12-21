@@ -1,8 +1,8 @@
-const API_URL = import.meta.env.VITE_API_URL
-
-if (!API_URL) {
-  throw new Error('Missing VITE_API_URL. Copy .env.example to .env and set it to your API server URL.')
-}
+// In production this is left unset: requests go out as relative paths
+// (e.g. "/api/...") and vercel.json rewrites them to the API project on the
+// same origin, so the auth cookie is first-party. Only set VITE_API_URL for
+// local dev, where the API runs on a different port.
+const API_URL = import.meta.env.VITE_API_URL ?? ''
 
 export class ApiError extends Error {
   status: number
