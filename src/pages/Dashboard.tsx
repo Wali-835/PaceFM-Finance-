@@ -26,6 +26,7 @@ export default function Dashboard() {
   const { data: transactions = [], isLoading } = useTransactions({
     from: sixMonthsAgo.toISOString().slice(0, 10),
   })
+  const { data: allTransactions = [] } = useTransactions({})
   const { data: accounts = [] } = useAccounts()
   const { data: categories = [] } = useCategories()
   const { data: budgets = [] } = useBudgets(currentMonth)
@@ -41,12 +42,29 @@ export default function Dashboard() {
 
   const cashBalance = useMemo(() => {
     const openingTotal = accounts.reduce((s, a) => s + a.opening_balance, 0)
-    const txTotal = transactions.reduce(
+    const txTotal = allTransactions.reduce(
       (s, t) => s + (t.kind === 'income' ? t.total : -t.total),
       0,
     )
     return openingTotal + txTotal
-  }, [accounts, transactions])
+  }, [accounts, allTransactions])
+
+  const accountBalances = useMemo(() => {
+    const totals = new Map(accounts.map((a) => [a.id, a.opening_balance]))
+    let unassigned = 0
+    for (const t of allTransactions) {
+      const signed = t.kind === 'income' ? t.total : -t.total
+      if (t.account_id && totals.has(t.account_id)) {
+        totals.set(t.account_id, totals.get(t.account_id)! + signed)
+      } else {
+        unassigned += signed
+      }
+    }
+    return {
+      byAccount: accounts.map((a) => ({ ...a, balance: totals.get(a.id) ?? a.opening_balance })),
+      unassigned,
+    }
+  }, [accounts, allTransactions])
 
   const chartData = useMemo(() => {
     const buckets: Record<string, { month: string; income: number; expense: number }> = {}
@@ -98,6 +116,29 @@ export default function Dashboard() {
           <p className="mt-2 text-2xl font-semibold text-slate-900 dark:text-slate-100">
             {formatCurrency(cashBalance, currency)}
           </p>
+          {accountBalances.byAccount.length > 0 && (
+            <div className="mt-3 space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+              {accountBalances.byAccount.map((a) => (
+                <div key={a.id} className="flex items-center justify-between text-sm">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    {a.name}
+                    <span className="ml-1.5 text-xs uppercase text-slate-400">{a.type.replace('_', ' ')}</span>
+                  </span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                    {formatCurrency(a.balance, currency)}
+                  </span>
+                </div>
+              ))}
+              {Math.abs(accountBalances.unassigned) > 0.005 && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-slate-400">Unassigned transactions</span>
+                  <span className="font-medium text-slate-400">
+                    {formatCurrency(accountBalances.unassigned, currency)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
         </Card>
         <Card>
           <div className="flex items-center justify-between">
